@@ -6,6 +6,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
 import store as s
+from agent import router
 
 def auth(header): return s.user((header or "").removeprefix("Bearer ").strip())
 def me(ctx): return auth((ctx.headers or {}).get("authorization"))
@@ -105,4 +106,5 @@ def track(oid: str, u=Depends(current)): return s.track(u[0], oid)
 @app.post("/api/orders/{oid}/cancel")
 def cancel(oid: str, u=Depends(current)): return s.cancel(u[0], oid)
 
+app.include_router(router)
 app.mount("/", mcp_app)  # serves /mcp
