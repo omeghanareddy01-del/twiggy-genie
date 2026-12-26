@@ -50,6 +50,7 @@ async def run(token, message):
         async with Client(streamable_http_client(SELF, http_client=h)) as mc:
             tools = [{"name": t.name, "description": t.description, "parametersJsonSchema": t.input_schema}
                      for t in (await mc.list_tools()).tools]
+            over = None
             for _ in range(8):
                 parts, calls = [], []
                 async for p in llm(contents, tools):
@@ -79,10 +80,15 @@ async def run(token, message):
                     if name == "place_order" and "order_id" in out: yield {"type": "order", "order": out}
                     cart = await mc.call_tool("view_cart", {})
                     yield {"type": "cart", "cart": cart.structured_content}
+                    if name in ("add_to_cart", "preview_order"):
+                        over = cart.structured_content if cart.structured_content.get("over_budget") else None
                 contents.append({"role": "user", "parts": results})
                 # remember finished tool calls even if a later step fails
                 sess["history"] = contents + [{"role": "model", "parts": [{"text": "(interrupted)"}]}]
     sess["history"] = contents
+    if over:
+        budget = s.user(token)[1].budget
+        yield {"type": "text", "text": f"\n\nWarning: your cart is Rs {over['total']}, above your Rs {budget} budget."}
 
 class Chat(BaseModel):
     message: str
