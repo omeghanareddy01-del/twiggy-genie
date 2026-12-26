@@ -108,5 +108,10 @@ def track(oid: str, u=Depends(current)): return s.track(u[0], oid)
 @app.post("/api/orders/{oid}/cancel")
 def cancel(oid: str, u=Depends(current)): return s.cancel(u[0], oid)
 
+# demo login for reviewers, recreated at start-up because the free host does not keep the database
+DEMO_EMAIL, DEMO_PASSWORD = "demo@twiggy.test", "genie-demo-123"
+if not s.db.execute("select 1 from users where email=?", (DEMO_EMAIL,)).fetchone():
+    s.create_user(s.Profile(allergens=["peanut"]), DEMO_EMAIL, DEMO_PASSWORD)
+
 app.include_router(router)
 app.mount("/", mcp_app)  # serves /mcp

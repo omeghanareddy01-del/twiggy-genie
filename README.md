@@ -4,6 +4,22 @@ Live app: https://twiggy-genie-qsrm.onrender.com
 MCP endpoint: https://twiggy-genie-qsrm.onrender.com/mcp
 (Free hosting: the first request after a quiet period can take about a minute.)
 
+## Test login
+
+Email `demo@twiggy.test`, password `genie-demo-123` (veg, no peanuts, Bengaluru, Rs 500). It is a shared demo account.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Auth, profiles, commerce API | Done |
+| MCP server (8 tools, per-user bearer token) | Done |
+| Chat agent with streaming, tool calls, cart, order tracker | Done |
+| Guardrails (diet, allergens, confirmation, Rs 2000 re-ask) | Done |
+| Evals | Done, simple checks (see below) |
+| Voice input and output (English, Telugu, Hindi) | Done, depends on browser support |
+| Persistent database | Not done |
+
 ## Get a test token
 
 `POST /api/eval/token` creates a fresh user and returns `{"token": "..."}`.
@@ -62,11 +78,20 @@ Run on 2026-12-26, model gemini-3.5-flash-lite, one user turn per intent:
 - The 25 intents contain only 13 different request texts.
 - Each intent is a single turn, so placing an order after "yes" is not covered here.
 - The checks are simple: for example, "asked the user" means the reply contains a question mark, and an empty cart passes the price check.
-- A manual test on the live site found a failure the evals did not catch: the user asked for food under Rs 300, the cart total was Rs 343, and the agent did not point it out. The over-budget warning uses the profile budget (Rs 500), not a limit typed in the message.
+- A manual test on the live site found a failure the evals did not catch: the user asked for food under Rs 300, the cart total was Rs 343, and the agent did not point it out. The warning used only the profile budget (Rs 500). Fix: `agent.py` now reads a limit typed in the message and warns when the cart goes above it. The eval table above was run before this change.
+
+## AI usage log
+
+| Tool | Used for |
+|---|---|
+| Claude | Writing and debugging most of the code, tests, evals and documents |
+| Gemini (gemini-3.5-flash-lite) | The model inside the Genie agent |
+
+I ran the tests and evals on my own machine, deployed the app and tested it on the live site.
 
 ## Known limitations
 
 - SQLite on Render's free plan is not persistent: users, carts and orders are lost when the service restarts or sleeps.
 - Chat history is kept in server memory.
-- A price limit typed in a chat message is not enforced in code (see above).
+- A price limit typed in chat is detected only in common phrasings ("under 300", "300 lopu"). It warns the user; it does not block the order.
 - The "user said yes" check is in the chat agent. External MCP clients are protected by the confirmation id, but the server cannot verify that their user agreed.
