@@ -18,7 +18,7 @@ Email `demo@twiggy.test`, password `genie-demo-123` (veg, no peanuts, Bengaluru,
 | Guardrails (diet, allergens, confirmation, Rs 2000 re-ask) | Done |
 | Evals | Done, simple checks (see below) |
 | Voice input and output (English, Telugu, Hindi) | Done, depends on browser support |
-| Persistent database | Not done |
+| Persistent database | Postgres when `DATABASE_URL` is set, SQLite otherwise |
 
 ## Get a test token
 
@@ -91,7 +91,7 @@ I ran the tests and evals on my own machine, deployed the app and tested it on t
 
 ## Known limitations
 
-- SQLite on Render's free plan is not persistent: users, carts and orders are lost when the service restarts or sleeps.
+- Without `DATABASE_URL` the app uses SQLite, which Render's free plan wipes on restart or sleep. The Postgres path uses one shared connection.
 - Chat history is kept in server memory.
 - A price limit typed in chat is detected only in common phrasings ("under 300", "300 lopu"). It warns the user; it does not block the order.
 - The "user said yes" check is in the chat agent. External MCP clients are protected by the confirmation id, but the server cannot verify that their user agreed.

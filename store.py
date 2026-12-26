@@ -1,5 +1,6 @@
-import hashlib, json, math, os, secrets, sqlite3, time
+import hashlib, json, math, os, secrets, sqlite3, ssl, threading, time
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 from typing import Literal, Optional
 from pydantic import BaseModel, field_validator
 from mcp.server.mcpserver.exceptions import ToolError
@@ -12,13 +13,63 @@ D = {d["id"]: d for d in load("dishes.json")}
 HIGH_VALUE, CONFIRM_TTL, STEP = 2000, 300, 60
 STATES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 
-db = sqlite3.connect(os.getenv("DB", "twiggy.db"), check_same_thread=False)
-db.executescript("""
+class Postgres:
+    """The part of the sqlite3 interface used here, on top of Postgres (used when DATABASE_URL is set)."""
+    def __init__(self, url):
+        self.url, self.lock, self.conn, self.tx = urlparse(url), threading.RLock(), None, False
+
+    def connect(self):
+        import pg8000.dbapi
+        u = self.url
+        secure = parse_qs(u.query).get("sslmode") != ["disable"]
+        self.conn = pg8000.dbapi.connect(user=unquote(u.username), password=unquote(u.password or ""),
+            host=u.hostname, port=u.port or 5432, database=u.path[1:],
+            ssl_context=ssl.create_default_context() if secure else None, timeout=30)
+        self.conn.autocommit = True
+
+    def run(self, sql, params=()):
+        cur = self.conn.cursor()
+        cur.execute(sql.replace("?", "%s"), params)
+        return cur
+
+    def alive(self):  # a hosted database closes idle connections, so check and reconnect
+        try:
+            self.run("select 1")
+        except Exception:
+            self.connect()
+
+    def execute(self, sql, params=()):
+        with self.lock:
+            if not self.tx: self.alive()
+            return self.run(sql, params)
+
+    def __enter__(self):
+        self.lock.acquire()
+        try:
+            self.alive()
+            self.run("begin")
+        except BaseException:
+            self.lock.release()
+            raise
+        self.tx = True
+
+    def __exit__(self, kind, value, trace):
+        try:
+            self.run("rollback" if kind else "commit")
+        finally:
+            self.tx = False
+            self.lock.release()
+
+URL = os.getenv("DATABASE_URL")
+db = Postgres(URL) if URL else sqlite3.connect(os.getenv("DB", "twiggy.db"), check_same_thread=False)
+# "double precision": Postgres "real" is too coarse for timestamps
+for statement in """
 create table if not exists users(id text primary key, email text unique, pw text, token text unique, profile text);
 create table if not exists carts(user_id text primary key, items text);
-create table if not exists confirmations(id text primary key, user_id text, snapshot text, expires real);
-create table if not exists orders(id text primary key, user_id text, data text, placed real, cancelled int default 0);
-""")
+create table if not exists confirmations(id text primary key, user_id text, snapshot text, expires double precision);
+create table if not exists orders(id text primary key, user_id text, data text, placed double precision, cancelled int default 0)
+""".split(";"):
+    db.execute(statement)
 
 class Fail(ToolError): pass  # message reaches MCP clients
 
@@ -70,7 +121,9 @@ def create_user(profile, email=None, password=None):
     pw = _hash(password, secrets.token_hex(16)) if password else None
     try:
         with db: db.execute("insert into users values(?,?,?,?,?)", (uid, email, pw, token, profile.model_dump_json()))
-    except sqlite3.IntegrityError: raise Fail("email already registered")
+    except Exception as e:  # sqlite raises IntegrityError, Postgres reports code 23505
+        if not isinstance(e, sqlite3.IntegrityError) and "23505" not in str(e): raise
+        raise Fail("email already registered")
     return token
 
 def login(email, password):
@@ -147,7 +200,7 @@ def add_to_cart(uid, p, dish_id, quantity=1):
     if n > 20: raise Fail("maximum 20 of one dish")
     if n > 0: items[dish_id] = n
     else: items.pop(dish_id, None)
-    with db: db.execute("insert or replace into carts values(?,?)", (uid, json.dumps(items)))
+    with db: db.execute("insert into carts values(?,?) on conflict(user_id) do update set items=excluded.items", (uid, json.dumps(items)))
     return view_cart(uid, p)
 
 def preview(uid, p, high_value_ok=False):

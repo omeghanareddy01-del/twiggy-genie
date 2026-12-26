@@ -37,14 +37,15 @@ aside{background:var(--card);border-radius:18px;padding:16px;align-self:start;bo
 <div id="bar"><select id="lang" style="width:78px;margin:0"><option value="en-IN">EN</option><option value="te-IN">తెలుగు</option><option value="hi-IN">हिंदी</option></select><button class="ic" id="mic" title="Speak">🎤</button><button class="ic" id="spk" title="Read replies aloud">🔊</button><input id="msg" placeholder="Try: spicy veg under ₹300, no peanuts"><button class="btn" id="send">Send</button></div></div>
 <aside><h3>🛒 Your cart</h3><div id="items" style="color:var(--mu)">Nothing yet. Ask Genie for something tasty.</div><div id="order"></div><p><button id="out" style="border:0;background:none;color:var(--mu)">Log out</button></p></aside></div>
 <script>
-const $=id=>document.getElementById(id);let token=sessionStorage.getItem('t'),mode='login',speak=false,oid=null,poll=null;
+const $=id=>document.getElementById(id);let token=localStorage.getItem('t'),mode='login',speak=false,oid=null,poll=null;
 const H=()=>({'Content-Type':'application/json',Authorization:'Bearer '+token});
 function el(tag,cls,text){const d=document.createElement(tag);if(cls)d.className=cls;if(text!=null)d.textContent=text;return d}
 function rich(node,text){node.textContent='';text.split('**').forEach((p,i)=>{if(!p)return;node.append(i%2?Object.assign(el('b'),{textContent:p}):document.createTextNode(p))})}
 async function start(){if(!token){$('auth').hidden=false;$('app').hidden=true;return}
- const r=await fetch('/api/me',{headers:H()});if(!r.ok){token=null;sessionStorage.clear();return start()}
+ const r=await fetch('/api/me',{headers:H()});if(!r.ok){token=null;localStorage.removeItem('t');return start()}
  const p=await r.json();$('auth').hidden=true;$('app').hidden=false;$('chips').textContent='';
  [p.diet,p.city,'₹'+p.budget].concat(p.allergens.map(a=>'no '+a)).forEach(t=>$('chips').append(el('span','pill',t)));
+ fetch('/api/cart',{headers:H()}).then(x=>x.json()).then(cart);
  if(!$('log').children.length){bot("Hi! I'm Genie. Tell me what you feel like eating and I'll find safe options for your diet.");
   ['Spicy veg under ₹300','Something light for dinner','Show me the best rated dishes'].forEach(s=>{const b=el('button','',s);b.onclick=()=>send(s);$('sug').append(b)})}}
 function bot(t){const d=el('div','m bot');rich(d,t);$('log').append(d);d.scrollIntoView();return d}
@@ -53,8 +54,8 @@ function tab(m){mode=m;$('more').hidden=m=='login';$('t1').className=m=='login'?
 $('go').onclick=async()=>{const b={email:$('email').value,password:$('password').value};
  if(mode=='signup')b.profile={diet:$('diet').value,city:$('city').value,budget:+$('budget').value||500,address:$('address').value,allergens:$('allergens').value.split(',').map(x=>x.trim()).filter(Boolean)};
  const r=await fetch('/api/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();
- if(!r.ok)return alert(typeof j.detail=='string'?j.detail:'Use a valid email and a password of 8+ characters');token=j.token;sessionStorage.setItem('t',token);start()};
-$('out').onclick=()=>{sessionStorage.clear();location.reload()};
+ if(!r.ok)return alert(typeof j.detail=='string'?j.detail:'Use a valid email and a password of 8+ characters');token=j.token;localStorage.setItem('t',token);start()};
+$('out').onclick=()=>{localStorage.removeItem('t');location.reload()};
 function cart(c){const box=$('items');box.textContent='';if(!c.items.length){box.textContent='Nothing yet. Ask Genie for something tasty.';return}
  c.items.forEach(i=>{const l=el('div','line');l.append(el('span','',i.qty+' × '+i.name),el('span','','₹'+i.qty*i.price));box.append(l)});
  const t=el('div','line tot');t.append(el('span','','Total'),el('span','','₹'+c.total));box.append(t);
@@ -67,7 +68,7 @@ async function tick(){if(!oid)return;const r=await fetch('/api/orders/'+oid,{hea
 async function send(text){const m=text||$('msg').value.trim();if(!m||$('send').disabled)return;$('msg').value='';$('sug').textContent='';$('send').disabled=true;
  $('log').append(el('div','m me',m));const dots=el('div','m bot dots');dots.innerHTML='<span></span><span></span><span></span>';$('log').append(dots);dots.scrollIntoView();let b=null,said='';
  try{const r=await fetch('/api/chat',{method:'POST',headers:H(),body:JSON.stringify({message:m})});
- if(r.status==401){sessionStorage.clear();return location.reload()}
+ if(r.status==401){localStorage.removeItem('t');return location.reload()}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
   for(const l of ls){const e=JSON.parse(l);dots.remove();
