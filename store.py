@@ -1,7 +1,7 @@
 import hashlib, json, math, os, secrets, sqlite3, time
 from pathlib import Path
 from typing import Literal, Optional
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 from mcp.server.mcpserver.exceptions import ToolError
 
 DATA = Path(__file__).parent / "data"
@@ -30,21 +30,6 @@ class Profile(BaseModel):
     address: str = ""
     lat: Optional[float] = None
     lng: Optional[float] = None
-
-    @field_validator("allergens")
-    @classmethod
-    def known(cls, values):
-        alias = {"peanut": ["peanut"], "groundnut": ["peanut"], "tree_nut": ["tree_nut"],
-                 "nut": ["peanut", "tree_nut"], "dairy": ["dairy"], "milk": ["dairy"],
-                 "gluten": ["gluten"], "wheat": ["gluten"], "soy": ["soy"], "soya": ["soy"],
-                 "egg": ["egg"], "shellfish": ["shellfish"]}
-        out = []
-        for v in values:
-            k = v.strip().lower().replace(" ", "_").rstrip("s")
-            if k in ("", "none"): continue
-            if k not in alias: raise ValueError(f"unknown allergen: {v}")
-            out += [a for a in alias[k] if a not in out]
-        return out
 
 class Dish(BaseModel):
     dish_id: str; name: str; price: int; veg_type: str; spice_level: int

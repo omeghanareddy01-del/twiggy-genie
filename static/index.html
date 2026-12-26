@@ -24,7 +24,6 @@ aside{background:var(--card);border-radius:18px;padding:16px;align-self:start;bo
 .line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--bd)}.tot{font-weight:700;font-size:17px}
 .meter{height:8px;background:var(--bd);border-radius:9px;margin:8px 0;overflow:hidden}.meter i{display:block;height:100%;background:#2dbd6e;transition:width .4s}.meter.over i{background:#e5484d}
 .steps{display:flex;justify-content:space-between;margin-top:8px;font-size:10px;text-align:center}.steps div{flex:1;color:var(--mu)}.steps div:before{content:"";display:block;width:14px;height:14px;border-radius:50%;background:var(--bd);margin:0 auto 4px}.steps .done{color:var(--tx);font-weight:600}.steps .done:before{background:#2dbd6e}
-[hidden]{display:none!important}
 </style>
 <header><div style="font-size:30px">🧞</div><div><h1>Twiggy Genie</h1><small>Order food by just asking</small></div><div id="chips"></div></header>
 <div id="auth"><div class="tabs"><button id="t1" class="on">Log in</button><button id="t2">Sign up</button></div>
@@ -72,7 +71,7 @@ async function send(text){const m=text||$('msg').value.trim();if(!m||$('send').d
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
   for(const l of ls){const e=JSON.parse(l);dots.remove();
    if(e.type=='text'){said+=e.text;if(!b)b=bot('');rich(b,said)}
-   else if(e.type=='tool'){const t=el('div','tool','🔧 '+({search_restaurants:'Searching restaurants',get_menu:'Reading the menu',add_to_cart:'Updating cart',view_cart:'Checking cart',preview_order:'Preparing preview',place_order:'Placing order',track_order:'Tracking order',cancel_order:'Cancelling order'}[e.name]||e.name));$('log').append(t);b=null;said=''}
+   else if(e.type=='tool'){const t=el('div','tool','🔧 '+e.name+' '+JSON.stringify(e.args));$('log').append(t);b=null;said=''}
    else if(e.type=='cart')cart(e.cart);
    else if(e.type=='order'){oid=e.order.order_id;track(e.order);clearInterval(poll);poll=setInterval(tick,5000)}
    else bot('⚠️ '+e.text)}}
