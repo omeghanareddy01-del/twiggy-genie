@@ -72,7 +72,7 @@ async function send(text){const m=text||$('msg').value.trim();if(!m||$('send').d
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
   for(const l of ls){const e=JSON.parse(l);dots.remove();
    if(e.type=='text'){said+=e.text;if(!b)b=bot('');rich(b,said)}
-   else if(e.type=='tool'){const t=el('div','tool','🔧 '+e.name+' '+JSON.stringify(e.args));$('log').append(t);b=null;said=''}
+   else if(e.type=='tool'){const t=el('div','tool','🔧 '+({search_restaurants:'Searching restaurants',get_menu:'Reading the menu',add_to_cart:'Updating cart',view_cart:'Checking cart',preview_order:'Preparing preview',place_order:'Placing order',track_order:'Tracking order',cancel_order:'Cancelling order'}[e.name]||e.name));$('log').append(t);b=null;said=''}
    else if(e.type=='cart')cart(e.cart);
    else if(e.type=='order'){oid=e.order.order_id;track(e.order);clearInterval(poll);poll=setInterval(tick,5000)}
    else bot('⚠️ '+e.text)}}
