@@ -87,6 +87,8 @@ def login(b: Login): return {"token": s.login(b.email.lower(), b.password)}
 @app.post("/api/eval/token")
 def eval_token(p: s.Profile): return {"token": s.create_user(p)}
 
+@app.get("/api/me")
+def whoami(u=Depends(current)): return u[1]
 @app.get("/api/restaurants")
 def restaurants(query: str = "", cuisine: str = "", veg_only: bool = False, max_price: int | None = None,
                 min_rating: float = 0, max_eta: int | None = None, min_spice: int = 1, u=Depends(current)):
