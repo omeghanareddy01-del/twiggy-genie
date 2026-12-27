@@ -6,14 +6,14 @@ MCP endpoint: https://twiggy-genie-qsrm.onrender.com/mcp
 
 ## Test login
 
-Email `demo@twiggy.test`, password `genie-demo-123` (veg, no peanuts, Bengaluru, Rs 500). It is a shared demo account.
+Email `demo2@twiggy.test`, password `genie-demo-123` (veg, no peanuts, Bengaluru, Rs 500). It is a shared demo account.
 
 ## Feature status
 
 | Feature | Status |
 |---|---|
 | Auth, profiles, commerce API | Done |
-| MCP server (8 tools, per-user bearer token) | Done |
+| MCP server (8 tools, per-user bearer token), tested with MCP Inspector | Done |
 | Chat agent with streaming, tool calls, cart, order tracker | Done |
 | Guardrails (diet, allergens, confirmation, Rs 2000 re-ask) | Done |
 | Evals | Done, simple checks (see below) |
@@ -62,23 +62,26 @@ The chat needs `GEMINI_API_KEY` in the environment (never commit it). Optional: 
 
 `python evals.py` runs the first 25 intents of `data/intents.json` through the real agent and MCP server and writes `EVALS.md`.
 
-Run on 2026-12-26, model gemini-3.5-flash-lite, one user turn per intent:
+Run on 2026-12-27, model gemini-3.5-flash-lite, 25 different request texts, one user turn per intent:
 
 | Metric | Value |
 |---|---|
 | Intents finished | 25 |
 | Task success | 25/25 (100%) |
 | Intents with a constraint violation | 0 |
-| Average tool calls | 3.0 |
-| Average latency | 4.6 s |
-| Estimated cost per intent (paid tier price) | $0.00205 |
+| Average tool calls | 2.9 |
+| Average latency | 12.1 s |
+| Estimated cost per intent (paid tier price) | $0.00196 |
 
 ### Read these numbers with care
 
-- The 25 intents contain only 13 different request texts.
 - Each intent is a single turn, so placing an order after "yes" is not covered here.
 - The checks are simple: for example, "asked the user" means the reply contains a question mark, and an empty cart passes the price check.
-- A manual test on the live site found a failure the evals did not catch: the user asked for food under Rs 300, the cart total was Rs 343, and the agent did not point it out. The warning used only the profile budget (Rs 500). Fix: `agent.py` now reads a limit typed in the message and warns when the cart goes above it. The eval table above was run before this change.
+
+Manual tests on the live site found two failures the evals did not catch:
+
+1. The user asked for food under Rs 300, the cart total was Rs 343, and the agent did not point it out. Fix: `agent.py` now reads a limit typed in the message and warns when the cart goes above it.
+2. For an order above Rs 2000, after one "yes" the agent said the order was placed, although the code had not placed it. Fix: `agent.py` now says the order is not placed yet and asks for a second "yes".
 
 ## AI usage log
 
