@@ -47,4 +47,4 @@ PLACED > ACCEPTED > PREPARING > OUT_FOR_DELIVERY > DELIVERED. Status is computed
 
 ## Trade-offs
 
-Data lives in Postgres (Neon) when `DATABASE_URL` is set and in SQLite for local runs and tests; the same SQL runs on both. A single locked connection and in-memory chat history keep a solo build simple but do not scale past one server.
+Data lives in Postgres (Neon) when `DATABASE_URL` is set and in Postgres for local runs and tests; the same SQL runs on both. A single locked connection and in-memory chat history keep a solo build simple but do not scale past one server.
