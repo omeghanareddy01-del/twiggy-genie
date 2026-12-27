@@ -93,7 +93,12 @@ async def run(token, message):
                     if name in ("add_to_cart", "preview_order"):
                         over = cart.structured_content if cart.structured_content["total"] > limit else None
                 contents.append({"role": "user", "parts": results})
-                # remember finished tool calls even if a later step fails
+                if high_ok and not grant and sess["pending"]:
+                    note = "Order NOT placed yet. The total is above Rs 2000, so please reply yes once more to confirm."
+                    contents.append({"role": "model", "parts": [{"text": note}]})
+                    yield {"type": "text", "text": note}
+                    break
+                                # remember finished tool calls even if a later step fails
                 sess["history"] = contents + [{"role": "model", "parts": [{"text": "(interrupted)"}]}]
     sess["history"] = contents
     if over:
